@@ -89,9 +89,30 @@ function renderItem({ item, monitor }) {
   node.setAttribute('aria-label', `阅读来自 ${monitor.name} 的动态：${title}`);
   node.addEventListener('click', () => openItem(monitor.id, item.key));
   node.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target !== node || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     openItem(monitor.id, item.key);
+  });
+  const readButton = node.querySelector('.mark-item-read');
+  readButton.setAttribute('aria-label', `将“${monitor.name}：${title}”标记为已读`);
+  readButton.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    if (readButton.disabled) return;
+    readButton.disabled = true;
+    readButton.textContent = '已读中…';
+    readButton.setAttribute('aria-busy', 'true');
+    try {
+      state = await send('MARK_ITEM_READ', { id: monitor.id, key: item.key });
+      $('feedback').classList.add('hidden');
+      render();
+    } catch (error) {
+      showError(error);
+      if (readButton.isConnected) {
+        readButton.disabled = false;
+        readButton.textContent = '已读';
+        readButton.removeAttribute('aria-busy');
+      }
+    }
   });
   return node;
 }

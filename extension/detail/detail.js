@@ -33,6 +33,17 @@ function renderTabs() {
     count.className = 'n';
     count.textContent = (result.items || []).length;
     button.appendChild(count);
+    const unread = Number(result.unread) || 0;
+    const monitorName = monitor.name || monitor.url;
+    button.title = unread ? `${monitorName}：${unread} 条未读动态` : `${monitorName}：无未读动态`;
+    button.setAttribute('aria-label', `${monitorName}，共 ${(result.items || []).length} 条动态${unread ? `，${unread} 条未读` : '，无未读动态'}`);
+    if (unread) {
+      const badge = document.createElement('span');
+      badge.className = 'unread-badge';
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+      badge.setAttribute('aria-hidden', 'true');
+      button.appendChild(badge);
+    }
     button.addEventListener('click', () => {
       state.selected = monitor.id;
       const url = new URL(location.href);
@@ -166,3 +177,7 @@ document.getElementById('refreshBtn').addEventListener('click', async () => {
 });
 
 void boot();
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void boot();
+});

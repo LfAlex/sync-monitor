@@ -79,7 +79,11 @@ main { padding: 14px 16px 8px; }
 .news-content:empty { display: none; }
 .news-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
 .ai-badge { padding: 1px 6px; border-radius: 999px; background: #f0eaff; color: #7c3aed; font-size: 10px; }
-.read-more { margin-left: auto; color: var(--blue); font-size: 11px; }
+.news-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.read-more { color: var(--blue); font-size: 11px; }
+.mark-item-read { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--muted); font-size: 11px; }
+.mark-item-read:hover { border-color: #93b4fb; color: var(--blue); background: var(--blue-soft); }
+.mark-item-read:focus-visible { outline: 3px solid rgba(37,99,235,.22); outline-offset: 1px; }
 
 .empty { padding: 32px 18px; border: 1px dashed var(--line); border-radius: 12px; background: #fff; text-align: center; }
 .empty p { margin: 7px 0 14px; color: var(--muted); font-size: 12px; }

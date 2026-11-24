@@ -90,6 +90,22 @@ h1 { font-size: 21px; margin: 0; font-weight: 650; }
   color: #fff;
 }
 .tab .n { opacity: .75; margin-left: 4px; }
+.tab .unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tab.active .unread-badge { background: #fff; color: #dc2626; }
 
 .list {
   max-width: 780px;
@@ -118,13 +134,16 @@ h1 { font-size: 21px; margin: 0; font-weight: 650; }
 
 .badge-new {
   display: none;
-  background: #e8f0ff;
-  color: var(--brand);
-  border-radius: 4px;
-  padding: 0 6px;
+  align-items: center;
+  gap: 4px;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 999px;
+  padding: 1px 7px;
   font-size: 11px;
 }
-.item.is-new .badge-new { display: inline-block; }
+.badge-new::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.item.is-new .badge-new { display: inline-flex; }
 
 .ai-summary {
   margin: 14px 0 18px;
