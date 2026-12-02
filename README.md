@@ -49,10 +49,11 @@
 ### 添加同花顺监控
 
 1. 点击“添加监控”。
-2. 输入同花顺用户 ID，即主页地址中 `user_code` 的值：
+2. 输入同花顺用户 ID（主页地址 `userid` 或 `user_code` 参数的值，两者都兼容），也可以直接粘贴完整主页地址，系统会自动识别：
 
    ```text
-   https://t.10jqka.com.cn/lgt/user_page/?user_code=你的用户ID
+   https://c.10jqka.com.cn/lgt/user_page/?userid=839753298
+   https://t.10jqka.com.cn/lgt/user_page/?user_code=你的user_code
    ```
 
 3. 点击“保存并检查”。首次成功检查只建立基线，不提醒已有动态。
@@ -183,7 +184,7 @@ python monitor.py --config /path/to/config.json --port 8788
 
 - JSON 路径支持点号和数组下标，例如 `data.contents`、`info.id`。
 - 时间格式支持秒或毫秒时间戳，分别使用 `s`、`ms`。
-- 同花顺接口必须携带 `Content-Type: application/json`，请求体中必须包含对应的 `user_code`。
+- 同花顺接口必须携带 `Content-Type: application/json`，请求体中必须包含对应的用户标识：旧版主页用 `user_code`（字符串），新版主页用 `user_id`（数字）。
 - 同花顺建议采用 **300 秒或更长**的检查间隔，避免高频访问触发目标站点风控。
 - 后端默认仅监听 `127.0.0.1`；如暴露到其他网络，请自行补充访问控制和 TLS。
 
@@ -223,7 +224,7 @@ sync-monitor/
 重新加载扩展，使旧配置自动完成迁移；然后在高级配置中确认：
 
 - 请求头包含 `Content-Type: application/json`。
-- 请求体包含正确的 `user_code`。
+- 请求体包含正确的 `user_code`（旧版）或 `user_id`（新版）。
 - 点击“立即检查”重试，无需删除并重新添加监控。
 
 ### 页面接口返回 401 / 403，或提示尚未就绪

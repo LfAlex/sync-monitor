@@ -74,10 +74,17 @@ function repairLegacyThsPageApi(monitor) {
   if (missingBody) {
     try {
       const pageUrl = api.pageUrl || monitor.url;
-      const userCode = new URL(pageUrl).searchParams.get('user_code');
+      const params = new URL(pageUrl).searchParams;
+      const userCode = params.get('user_code');
       if (userCode) {
         api.body = { user_code: userCode };
         repaired = true;
+      } else {
+        const userid = params.get('userid');
+        if (userid && /^\d+$/.test(userid)) {
+          api.body = { user_id: Number(userid) };
+          repaired = true;
+        }
       }
     } catch {
       // 保留已有配置，后续请求会透出真实错误

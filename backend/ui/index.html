@@ -304,13 +304,24 @@ function fillForm(monitor) {
 }
 
 function applyThsPreset() {
-  const match = $('fUrl').value.match(/user_code=([\w]+)/);
-  const code = match ? match[1] : '';
-  if (!match) { notify('请先在主页地址里填入包含 user_code 的同花顺地址', true); return; }
+  const raw = $('fUrl').value.trim();
+  let key = '';
+  let code = '';
+  let matched = raw.match(/[?&]user_code=([\w]+)/);
+  if (matched) { key = 'user_code'; code = matched[1]; }
+  if (!code) {
+    matched = raw.match(/[?&]userid=([\w]+)/);
+    if (matched) { key = 'userid'; code = matched[1]; }
+  }
+  if (!code) { notify('请先在主页地址里填入包含 user_code 或 userid 的同花顺地址', true); return; }
   $('fType').value = 'browser';
   $('fInterval').value = 300;
   if (!$('fName').value.trim()) $('fName').value = '同花顺 · 主页动态';
-  const pageUrl = `https://t.10jqka.com.cn/lgt/user_page/?user_code=${code}`;
+  const isUid = key === 'userid';
+  const param = isUid ? 'userid' : 'user_code';
+  const host = isUid ? 'c.10jqka.com.cn' : 't.10jqka.com.cn';
+  const pageUrl = `https://${host}/lgt/user_page/?${param}=${code}`;
+  const body = isUid ? { user_id: (/^\d+$/.test(code) ? Number(code) : code) } : { user_code: code };
   $('fUrl').value = pageUrl;
   $('fAdvanced').value = JSON.stringify({
     browser: {
@@ -321,7 +332,7 @@ function applyThsPreset() {
         url: '/user_center/open/api/content/v2/get_by_uid',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: { user_code: code }
+        body
       }
     },
     json: {

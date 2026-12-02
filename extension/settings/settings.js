@@ -86,13 +86,35 @@ function isThsMonitor(monitor) {
     && apiPath(monitor.pageapi.url, monitor.url) === THS_API_PATH);
 }
 
-function userIdFromUrl(value) {
+// 同花顺用户 ID 有两种形态：
+// - user_code：旧版主页 URL 参数，形如 1179giyc4jr06d6785e69e（字母数字混合编码）
+// - userid：新版主页 URL 参数，形如 839753298（纯数字），接口请求体用 user_id 且为数字
+// 这里统一解析，两种情况都兼容。
+function thsIdKind(code) {
+  return /^\d+$/.test(String(code || '')) ? 'userid' : 'user_code';
+}
+
+function parseThsId(value) {
+  const text = String(value || '').trim();
+  if (!text) return { key: '', value: '' };
   try {
-    return new URL(value).searchParams.get('user_code') || '';
+    const url = new URL(text);
+    const userCode = url.searchParams.get('user_code');
+    if (userCode) return { key: 'user_code', value: userCode };
+    const userid = url.searchParams.get('userid');
+    if (userid) return { key: 'userid', value: userid };
   } catch {
-    const match = String(value || '').match(/[?&]user_code=([\w]+)/);
-    return match ? match[1] : '';
+    // 非 URL 文本，走下面的正则回退
   }
+  let match = text.match(/[?&]user_code=([\w]+)/);
+  if (match) return { key: 'user_code', value: match[1] };
+  match = text.match(/[?&]userid=([\w]+)/);
+  if (match) return { key: 'userid', value: match[1] };
+  return { key: '', value: '' };
+}
+
+function userIdFromUrl(value) {
+  return parseThsId(value).value;
 }
 
 function extractThsUserId(monitor) {
@@ -105,14 +127,18 @@ function extractThsUserId(monitor) {
       body = null;
     }
   }
-  if (body && typeof body === 'object' && body.user_code) return String(body.user_code);
+  if (body && typeof body === 'object') {
+    if (body.user_code != null) return String(body.user_code);
+    if (body.user_id != null) return String(body.user_id);
+  }
   return userIdFromUrl(pageapi.pageUrl) || userIdFromUrl(monitor && monitor.url);
 }
 
-function replaceUserIdInUrl(value, code) {
+function replaceUserIdInUrl(value, code, key) {
   try {
     const url = new URL(value);
-    if (url.searchParams.has('user_code')) url.searchParams.set('user_code', code);
+    const param = key === 'userid' ? 'userid' : 'user_code';
+    if (url.searchParams.has(param)) url.searchParams.set(param, code);
     return url.toString();
   } catch {
     return value;
@@ -376,13 +402,20 @@ function collectForm() {
   const isThs = uiType === 'ths';
   let thsPreset = null;
   let thsUserId = '';
+  let thsKey = '';
+  const typedUrl = $('fUrl').value.trim();
   if (isThs) {
-    thsUserId = $('fThsUserId').value.trim() || userIdFromUrl($('fUrl').value);
+    const typed = $('fThsUserId').value.trim();
+    const fromUrl = parseThsId(typedUrl);
+    thsUserId = typed || fromUrl.value;
+    thsKey = typed ? thsIdKind(typed) : (fromUrl.key || thsIdKind(thsUserId));
     if (!/^[\w]+$/.test(thsUserId)) throw new Error('请输入正确的同花顺用户 ID');
-    thsPreset = buildQuickThsMonitor(thsUserId);
+    thsPreset = buildQuickThsMonitor(thsUserId, thsKey);
   }
 
-  const url = isThs ? thsPreset.url : $('fUrl').value.trim();
+  const url = isThs
+    ? (parseThsId(typedUrl).value ? typedUrl : thsPreset.url)
+    : typedUrl;
   if (!url) throw new Error('请填写主页地址');
   const type = isThs ? 'pageapi' : uiType;
   const jsonDefaults = (thsPreset && thsPreset.json) || {};
@@ -428,12 +461,14 @@ function collectForm() {
     let body = parseJsonField($('fApiBody').value, '请求体');
     if (thsPreset) {
       if (body == null) body = { ...thsPreset.pageapi.body };
-      else if (typeof body === 'object' && !Array.isArray(body)) body = { ...body, user_code: thsUserId };
+      else if (typeof body === 'object' && !Array.isArray(body)) body = { ...body, ...thsPreset.pageapi.body };
     }
-    const presetPageUrl = thsPreset ? thsPreset.pageapi.pageUrl : url;
+    const presetPageUrl = thsPreset
+      ? (parseThsId(typedUrl).value ? typedUrl : thsPreset.pageapi.pageUrl)
+      : url;
     const pageUrl = $('fPageUrl').value.trim() || presetPageUrl;
     monitor.pageapi = {
-      pageUrl: thsPreset ? replaceUserIdInUrl(pageUrl, thsUserId) : pageUrl,
+      pageUrl: thsPreset ? replaceUserIdInUrl(pageUrl, thsUserId, thsKey) : pageUrl,
       url: apiUrl,
       method: $('fApiMethod').value,
       headers,
@@ -444,17 +479,22 @@ function collectForm() {
 }
 
 function applyThsPreset() {
-  const code = $('fThsUserId').value.trim() || userIdFromUrl($('fUrl').value);
+  const typed = $('fThsUserId').value.trim();
+  const fromUrl = parseThsId($('fUrl').value);
+  const code = typed || fromUrl.value;
+  const key = typed ? thsIdKind(typed) : (fromUrl.key || thsIdKind(code));
   if (!/^[\w]+$/.test(code)) {
-    alert('请先填写同花顺用户 ID，或在主页地址中提供 user_code');
+    alert('请先填写同花顺用户 ID，或在主页地址中提供 user_code / userid');
     return false;
   }
-  const preset = buildQuickThsMonitor(code);
+  const preset = buildQuickThsMonitor(code, key);
+  const typedUrl = $('fUrl').value.trim();
+  const keepUrl = parseThsId(typedUrl).value !== '';
   $('fType').value = 'ths';
   $('fThsUserId').value = code;
-  $('fUrl').value = preset.url;
+  $('fUrl').value = keepUrl ? typedUrl : preset.url;
   if (!$('fName').value.trim()) $('fName').value = preset.name;
-  $('fPageUrl').value = preset.pageapi.pageUrl;
+  $('fPageUrl').value = keepUrl ? typedUrl : preset.pageapi.pageUrl;
   $('fApiUrl').value = preset.pageapi.url;
   $('fApiMethod').value = preset.pageapi.method;
   $('fApiBody').value = JSON.stringify(preset.pageapi.body, null, 2);
@@ -473,8 +513,13 @@ function applyThsPreset() {
   return true;
 }
 
-function buildQuickThsMonitor(code) {
-  const pageUrl = `https://t.10jqka.com.cn/lgt/user_page/?user_code=${code}`;
+function buildQuickThsMonitor(code, key) {
+  const kind = key || thsIdKind(code);
+  const isUid = kind === 'userid';
+  const param = isUid ? 'userid' : 'user_code';
+  const host = isUid ? 'c.10jqka.com.cn' : 't.10jqka.com.cn';
+  const pageUrl = `https://${host}/lgt/user_page/?${param}=${code}`;
+  const idBody = isUid ? { user_id: (/^\d+$/.test(code) ? Number(code) : code) } : { user_code: code };
   const template = state.monitors.find((monitor) => isThsMonitor(monitor));
   if (template) {
     const { id, createdAt, name, url, headers, json, pageapi, ...rest } = template;
@@ -491,7 +536,7 @@ function buildQuickThsMonitor(code) {
         ...pageapi,
         pageUrl,
         headers: { ...(pageapi.headers || {}) },
-        body: { user_code: code }
+        body: idBody
       }
     };
   }
@@ -509,7 +554,7 @@ function buildQuickThsMonitor(code) {
       url: THS_API_PATH,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: { user_code: code }
+      body: idBody
     },
     json: {
       listPath: 'data.contents',
